@@ -1,6 +1,6 @@
 import numpy as np
 
-from comet.analysis.filters import despike, odd_sample_count
+from comet.analysis.filters import despike
 from comet.core.plugins import detector
 from comet.core.regions import mean_rate
 from comet.core.types import (
@@ -79,7 +79,7 @@ def liquid_phase(
     the pre-depletion trend that counts as depletion, `min_level` the fraction of
     peak pressure that counts as burning.
     """
-    pressure = _smooth(chamber, smoothing)
+    pressure = despike(chamber, window=smoothing)
     t, p = pressure.times, pressure.values
 
     # The burn starts when pressure first rises above a fraction of its peak.
@@ -113,11 +113,6 @@ def liquid_phase(
     if depletion <= onset + LIQUID_DEPLETION_SEARCH_START:
         raise ValueError(f"{chamber.name}: no liquid depletion found")
     return Region("liquid_phase", float(onset), float(depletion))
-
-
-def _smooth(ch: Channel, seconds: float) -> Channel:
-    """Median filter of `seconds` width."""
-    return despike(ch, samples=odd_sample_count(ch, seconds))
 
 
 def _steepest_fall(ch: Channel, after: float, where: np.ndarray) -> float:
