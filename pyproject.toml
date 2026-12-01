@@ -88,3 +88,14 @@ select = ["E", "F", "I", "UP", "B", "T20"]   # T20 = no print()
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["T20"]
 "prototypes/**" = ["T20"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Unit helpers return plain floats, so they are safe as argument defaults
+extend-immutable-calls = [
+    "comet.core.units.s",
+    "comet.core.units.N",
+    "comet.core.units.kg_per_s",
+    "comet.core.units.psia",
+    "comet.core.units.psi_delta",
+    "comet.core.units.psi_per_s",
+]

@@ -1,6 +1,7 @@
 import numpy as np
 
 from comet.core.types import Channel
+from comet.core.units import Duration, s
 
 
 def odd_sample_count(ch: Channel, seconds: float) -> int:
@@ -12,33 +13,39 @@ def odd_sample_count(ch: Channel, seconds: float) -> int:
     return max(3, round(seconds / dt) | 1)
 
 
-def despike(ch: Channel, samples: int = 3) -> Channel:
-    """Replace each value with the median of its `samples` nearest neighbours.
+def despike(ch: Channel, window: Duration = s(0.2)) -> Channel:
+    """Replace each value with the median of the samples within `window` seconds of it.
 
-    Removes isolated spikes while keeping steps and ramps, which a moving average blurs.
+    Removes isolated spikes while keeping steps and ramps, which a moving average
+    blurs. `window` is rounded to an odd number of samples, at least 3.
     """
     from scipy.signal import medfilt  # lazy: slow import
 
-    # kernel is in samples, not seconds, for single-sample glitches
-    # revisit if spikes turn out to be time-based at high frequencies
+    # Window as an odd sample count so the median is centred on a sample
+    samples = odd_sample_count(ch, window)
     return Channel(ch.name, ch.times, medfilt(ch.values, samples), ch.unit, ch.tags)
 
 
-def savitzky_golay(ch: Channel, window: int = 15, polyorder: int = 2) -> Channel:
-    """Smooth by fitting a polynomial to each window of samples (Savitzky-Golay).
+def savitzky_golay(
+    ch: Channel, window: Duration = s(0.075), polyorder: int = 2
+) -> Channel:
+    """Smooth by fitting a polynomial to each `window` seconds of samples.
 
     Keeps peaks and slopes better than a moving average of the same width.
-    `window` is the number of samples fitted at a time and must be odd so it is
-    centered on a sample. `polyorder` is the polynomial degree and must be less
-    than `window`. Both are in samples, not seconds.
+    `window` is rounded to an odd number of samples, at least 3. `polyorder` is the
+    polynomial degree and must be less than the number of samples in the window.
     """
     from scipy.signal import savgol_filter  # lazy: slow import
 
-    if window % 2 == 0:
-        raise ValueError("window must be odd")
-    if polyorder >= window:
-        raise ValueError("polyorder must be less than window")
+    # Window as an odd sample count so each fit is centred on a sample
+    samples = odd_sample_count(ch, window)
+    if polyorder >= samples:
+        raise ValueError(f"polyorder {polyorder} must be less than {samples} samples")
 
     return Channel(
-        ch.name, ch.times, savgol_filter(ch.values, window, polyorder), ch.unit, ch.tags
+        ch.name,
+        ch.times,
+        savgol_filter(ch.values, samples, polyorder),
+        ch.unit,
+        ch.tags,
     )

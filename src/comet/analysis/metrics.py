@@ -23,7 +23,7 @@ from comet.core.types import (
     TankPressure,
     Thrust,
 )
-from comet.core.units import _PA_PER_PSI
+from comet.core.units import _PA_PER_PSI, s
 from comet.models.injector import spi_mass_flow
 from comet.models.nitrous import n2o_saturated_density
 
@@ -141,8 +141,7 @@ def thrust_coefficient(
     """
     # Tare thrust using the zero-thrust window before the burn
     tare = mean(thrust, before(region, settle))
-    dt = float(np.median(np.diff(thrust.times)))
-    force = crop(despike(thrust, samples=max(3, round(0.2 / dt) | 1)), region)
+    force = crop(despike(thrust, window=s(0.2)), region)
     pressure = values_at(chamber, force.times)
 
     # Near zero pressure the ratio is meaningless. Drop those samples rather
