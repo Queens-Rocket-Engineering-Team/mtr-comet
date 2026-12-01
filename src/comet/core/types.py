@@ -5,6 +5,8 @@ from typing import Annotated
 import numpy as np
 from pydantic import BaseModel
 
+from comet.core.units import FORCE, MASS, PRESSURE
+
 
 @dataclass(frozen=True)
 class Channel:
@@ -13,6 +15,11 @@ class Channel:
     values: np.ndarray
     unit: str
     tags: frozenset[str] = frozenset()
+
+
+# A metric output that is a channel with values in dimension D, e.g.
+# Series[MassFlowRate].
+type Series[D] = Channel
 
 
 @dataclass(frozen=True)
@@ -75,20 +82,13 @@ class Tag:
     name: str
 
 
-@dataclass(frozen=True)
-class Dimension:
-    name: str
-
-
 # Typed Inputs
 # Channels
-Thrust = Annotated[Channel, Tag("thrust"), Dimension("force")]
-TankPressure = Annotated[Channel, Tag("tank_pressure"), Dimension("pressure")]
-TankMass = Annotated[Channel, Tag("tank_mass"), Dimension("mass")]
-PreInjectorPressure = Annotated[
-    Channel, Tag("preinjector_pressure"), Dimension("pressure")
-]
-ChamberPressure = Annotated[Channel, Tag("chamber_pressure"), Dimension("pressure")]
+Thrust = Annotated[Channel, Tag("thrust"), FORCE]
+TankPressure = Annotated[Channel, Tag("tank_pressure"), PRESSURE]
+TankMass = Annotated[Channel, Tag("tank_mass"), MASS]
+PreInjectorPressure = Annotated[Channel, Tag("preinjector_pressure"), PRESSURE]
+ChamberPressure = Annotated[Channel, Tag("chamber_pressure"), PRESSURE]
 RunValve = Annotated[Channel, Tag("run_valve")]
 
 # Regions

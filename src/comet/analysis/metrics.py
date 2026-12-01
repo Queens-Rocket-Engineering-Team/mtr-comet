@@ -23,7 +23,7 @@ from comet.core.types import (
     TankPressure,
     Thrust,
 )
-from comet.core.units import PA_PER_PSI
+from comet.core.units import _PA_PER_PSI
 from comet.models.injector import spi_mass_flow
 from comet.models.nitrous import n2o_saturated_density
 
@@ -112,11 +112,11 @@ def discharge_coefficient(
 
     # The tank transducer reads gauge, and saturation properties need absolute.
     is_liquid = p.times <= liquid.end
-    density = n2o_saturated_density((p.values + ambient_psi) * PA_PER_PSI, is_liquid)
+    density = n2o_saturated_density((p.values + ambient_psi) * _PA_PER_PSI, is_liquid)
     # The model is linear in cd, so cd=1 gives the flow an ideal injector would pass.
     # The real injector passed `measured`, and Cd is the ratio of the two masses.
     ideal_flow = spi_mass_flow(
-        motor.injector.area, density, values_at(drop, p.times) * PA_PER_PSI, cd=1.0
+        motor.injector.area, density, values_at(drop, p.times) * _PA_PER_PSI, cd=1.0
     )
     ideal_mass = float(np.trapezoid(ideal_flow, p.times))
     return measured / ideal_mass
@@ -149,6 +149,6 @@ def thrust_coefficient(
     # than divide, so the series may start after the region does.
     kept = pressure > min_chamber_psi
     cf = (force.values[kept] - tare) / (
-        (pressure[kept] + ambient_psi) * PA_PER_PSI * motor.nozzle.throat_area
+        (pressure[kept] + ambient_psi) * _PA_PER_PSI * motor.nozzle.throat_area
     )
     return Channel("thrust_coefficient", force.times[kept], cf, unit="")
