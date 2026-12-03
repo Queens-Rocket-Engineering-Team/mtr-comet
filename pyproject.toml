@@ -29,7 +29,7 @@ comet-gui = "comet.gui:main"
 dev = [
     "pytest",
     "ruff",
-    "ty==0.0.95",
+    "ty",
     "import-linter",
     "scipy-stubs>=1.18.1.1",
 ]
