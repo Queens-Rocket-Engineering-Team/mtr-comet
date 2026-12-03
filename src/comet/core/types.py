@@ -5,7 +5,13 @@ from typing import Annotated
 import numpy as np
 from pydantic import BaseModel
 
-from comet.core.units import FORCE, MASS, PRESSURE, STANDARD_ATMOSPHERE_PA
+from comet.core.units import (
+    DIMENSIONLESS,
+    FORCE,
+    MASS,
+    PRESSURE,
+    STANDARD_ATMOSPHERE_PA,
+)
 
 
 @dataclass(frozen=True)
@@ -91,7 +97,7 @@ TankPressure = Annotated[Channel, Tag("tank_pressure"), PRESSURE]
 TankMass = Annotated[Channel, Tag("tank_mass"), MASS]
 PreInjectorPressure = Annotated[Channel, Tag("preinjector_pressure"), PRESSURE]
 ChamberPressure = Annotated[Channel, Tag("chamber_pressure"), PRESSURE]
-RunValve = Annotated[Channel, Tag("run_valve")]
+RunValve = Annotated[Channel, Tag("run_valve"), DIMENSIONLESS]
 
 # Regions
 LiquidPhase = Annotated[Region, Tag("liquid_phase")]

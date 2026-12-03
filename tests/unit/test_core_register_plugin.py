@@ -4,11 +4,12 @@ import pytest
 from comet.core.plugins import metric
 from comet.core.regions import integrate
 from comet.core.types import Burn, Channel, Region, Thrust
+from comet.core.units import Impulse
 
 
 def test_register_metric():
-    @metric(unit="N*s")
-    def total_impulse(thrust: Thrust, region: Burn) -> float:
+    @metric
+    def total_impulse(thrust: Thrust, region: Burn) -> Impulse:
         return integrate(thrust, region)
 
     thrust: Thrust = Channel(

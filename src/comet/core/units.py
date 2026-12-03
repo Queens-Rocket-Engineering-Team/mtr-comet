@@ -171,3 +171,18 @@ def parse(text: str, dim: Dimension, ambient_pa: float | None) -> float:
             f"{text!r} is in {si or 'no unit'}, expected {dim.si or 'no unit'}"
         )
     return float(values[0])
+
+
+def display(value: float, dim: Dimension, ambient_pa: float) -> str:
+    """Format an SI value for reading, e.g. "30.00 psig" or "1.50 kg/s".
+
+    Pressures show in psi (gauge for levels), everything else in SI.
+    """
+
+    if dim == PRESSURE:
+        return f"{(value - ambient_pa) / _PA_PER_PSI:.2f} psig"
+    if dim == PRESSURE_DIFFERENCE:
+        return f"{value / _PA_PER_PSI:.2f} psi"
+    if dim == PRESSURE_RATE:
+        return f"{value / _PA_PER_PSI:.2f} psi/s"
+    return f"{value:.2f} {dim.si}".strip()

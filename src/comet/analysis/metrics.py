@@ -19,17 +19,28 @@ from comet.core.types import (
     MotorConfig,
     OxidizerFlow,
     PreInjectorPressure,
+    Series,
     TankMass,
     TankPressure,
     Thrust,
 )
-from comet.core.units import Duration, Pressure, psia, s
+from comet.core.units import (
+    Dimensionless,
+    Duration,
+    Impulse,
+    Mass,
+    MassFlowRate,
+    Pressure,
+    PressureDifference,
+    psia,
+    s,
+)
 from comet.models.injector import spi_mass_flow
 from comet.models.nitrous import n2o_saturated_density
 
 
-@metric(unit="kg/s")
-def oxidizer_mass_flow(mass: TankMass, region: OxidizerFlow) -> Channel:
+@metric
+def oxidizer_mass_flow(mass: TankMass, region: OxidizerFlow) -> Series[MassFlowRate]:
     """Rate of oxidizer leaving the tank over the region, as -d(mass)/dt.
 
     Positive during flow.
@@ -42,10 +53,10 @@ def oxidizer_mass_flow(mass: TankMass, region: OxidizerFlow) -> Channel:
     return Channel("oxidizer_mass_flow", m.times, flow_out, unit=f"{m.unit}/s")
 
 
-@metric(unit="kg")
+@metric
 def oxidizer_mass_used(
     mass: TankMass, region: OxidizerFlow, settle: Duration = s(2.0)
-) -> float:
+) -> Mass:
     """Tank mass lost over the region.
 
     Start mass is the mean over the `settle` seconds before the region, end mass
@@ -58,24 +69,24 @@ def oxidizer_mass_used(
     return start_mass - end_mass
 
 
-@metric(unit="N*s")
-def total_impulse(thrust: Thrust, region: Burn) -> float:
+@metric
+def total_impulse(thrust: Thrust, region: Burn) -> Impulse:
     """Integral of thrust over the region."""
     return integrate(thrust, region)
 
 
-@metric(unit="s")
-def burn_time(region: Burn) -> float:
+@metric
+def burn_time(region: Burn) -> Duration:
     """Length of the region."""
     if region.end is None:
         raise ValueError("region has no end")
     return region.end - region.start
 
 
-@metric(unit="Pa")
+@metric
 def injector_pressure_drop(
     upstream: PreInjectorPressure, chamber: ChamberPressure, region: OxidizerFlow
-) -> Channel:
+) -> Series[PressureDifference]:
     """Pressure drop across the injector over the region, upstream minus chamber."""
     up = crop(upstream, region)
     return Channel(
@@ -86,7 +97,7 @@ def injector_pressure_drop(
     )
 
 
-@metric(unit="")
+@metric
 def discharge_coefficient(
     upstream: PreInjectorPressure,
     chamber: ChamberPressure,
@@ -96,7 +107,7 @@ def discharge_coefficient(
     liquid: LiquidPhase,
     motor: MotorConfig,
     settle: Duration = s(2.0),
-) -> float:
+) -> Dimensionless:
     """Injector Cd: mass drained over the region divided by the ideal (Cd = 1) mass.
 
     Ideal flow is single-phase incompressible, area * sqrt(2 * density * pressure drop),
@@ -120,7 +131,7 @@ def discharge_coefficient(
     return measured / ideal_mass
 
 
-@metric(unit="")
+@metric
 def thrust_coefficient(
     thrust: Thrust,
     chamber: ChamberPressure,
@@ -128,7 +139,7 @@ def thrust_coefficient(
     motor: MotorConfig,
     settle: Duration = s(2.0),
     min_chamber: Pressure = psia(45.0),
-) -> Channel:
+) -> Series[Dimensionless]:
     """Thrust coefficient: thrust over absolute chamber pressure times throat area.
 
     Chamber pressure on the throat area is the force before the nozzle does anything.
