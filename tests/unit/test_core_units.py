@@ -4,9 +4,12 @@ from comet.core.units import (
     DIMENSIONLESS,
     DURATION,
     FORCE,
+    MASS_FLOW_RATE,
     PRESSURE,
     PRESSURE_DIFFERENCE,
+    PRESSURE_RATE,
     N,
+    display,
     kg_per_s,
     parse,
     psi_delta,
@@ -76,3 +79,12 @@ def test_to_si_accepts_every_fixture_unit():
     ]:
         assert to_si([1.0], unit, None)[1] == si
     assert to_si([2.0], "kN", None)[0].tolist() == [2000.0]
+
+
+def test_display_uses_team_units():
+    """Pressure levels show as gauge, differences and rates in psi, the rest in SI."""
+    assert display(psia(30) + 100_000.0, PRESSURE, 100_000.0) == "30.00 psig"
+    assert display(psia(5), PRESSURE_DIFFERENCE, 100_000.0) == "5.00 psi"
+    assert display(psi_per_s(50), PRESSURE_RATE, 100_000.0) == "50.00 psi/s"
+    assert display(1.5, MASS_FLOW_RATE, 100_000.0) == "1.50 kg/s"
+    assert display(0.353, DIMENSIONLESS, 100_000.0) == "0.35"

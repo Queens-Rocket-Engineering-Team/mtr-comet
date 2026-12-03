@@ -6,8 +6,7 @@ import comet.analysis.detectors  # noqa: F401  registers the detectors
 import comet.analysis.metrics  # noqa: F401 registers the metrics
 from comet import api
 from comet.core.plugins import REGISTRY
-from comet.core.regions import mean, span
-from comet.core.types import Channel, Region
+from comet.core.types import Region
 from comet.ingest import ingest
 
 app = typer.Typer()
@@ -59,6 +58,4 @@ def report(descriptor: Path):
             continue
         short = name.removeprefix("metric/")
         value = api.compute(run, short, regions)
-        if isinstance(value, Channel):
-            value = mean(value, span(value))
-        typer.echo(f"{short}: {value:.2f} {plugin.unit}")
+        typer.echo(f"{short}: {api.display(run, short, value)}")
