@@ -16,5 +16,5 @@ def test_register_metric():
     )
     region: Region = Region(kind="burn", start=1, end=3)
 
-    assert total_impulse.__comet_plugin__.name == "metric/total_impulse"  # type: ignore[ty:unresolved-attribute]
+    assert total_impulse.__comet_plugin__.name == "metric/total_impulse"  # type: ignore[ty:missing-attribute]
     assert total_impulse(thrust, region) == pytest.approx(12.0)
