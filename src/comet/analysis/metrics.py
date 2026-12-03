@@ -23,7 +23,7 @@ from comet.core.types import (
     TankPressure,
     Thrust,
 )
-from comet.core.units import _PA_PER_PSI, s
+from comet.core.units import Duration, Pressure, psia, s
 from comet.models.injector import spi_mass_flow
 from comet.models.nitrous import n2o_saturated_density
 
@@ -44,7 +44,7 @@ def oxidizer_mass_flow(mass: TankMass, region: OxidizerFlow) -> Channel:
 
 @metric(unit="kg")
 def oxidizer_mass_used(
-    mass: TankMass, region: OxidizerFlow, settle: float = 2.0
+    mass: TankMass, region: OxidizerFlow, settle: Duration = s(2.0)
 ) -> float:
     """Tank mass lost over the region.
 
@@ -72,13 +72,11 @@ def burn_time(region: Burn) -> float:
     return region.end - region.start
 
 
-@metric(unit="psi")
+@metric(unit="Pa")
 def injector_pressure_drop(
     upstream: PreInjectorPressure, chamber: ChamberPressure, region: OxidizerFlow
 ) -> Channel:
     """Pressure drop across the injector over the region, upstream minus chamber."""
-    if upstream.unit != chamber.unit:
-        raise ValueError(f"units differ: {upstream.unit} != {chamber.unit}")
     up = crop(upstream, region)
     return Channel(
         "injector_pressure_drop",
@@ -97,8 +95,7 @@ def discharge_coefficient(
     region: OxidizerFlow,
     liquid: LiquidPhase,
     motor: MotorConfig,
-    ambient_psi: float = 14.696,
-    settle: float = 2.0,
+    settle: Duration = s(2.0),
 ) -> float:
     """Injector Cd: mass drained over the region divided by the ideal (Cd = 1) mass.
 
@@ -110,14 +107,15 @@ def discharge_coefficient(
     drop = injector_pressure_drop(upstream, chamber, region)
     p = crop(tank, region)
 
-    # The tank transducer reads gauge, and saturation properties need absolute.
+    # Tank pressure arrives absolute in Pa, which saturation properties need
     is_liquid = p.times <= liquid.end
-    density = n2o_saturated_density((p.values + ambient_psi) * _PA_PER_PSI, is_liquid)
+    density = n2o_saturated_density(p.values, is_liquid)
     # The model is linear in cd, so cd=1 gives the flow an ideal injector would pass.
     # The real injector passed `measured`, and Cd is the ratio of the two masses.
     ideal_flow = spi_mass_flow(
-        motor.injector.area, density, values_at(drop, p.times) * _PA_PER_PSI, cd=1.0
+        motor.injector.area, density, values_at(drop, p.times), cd=1.0
     )
+
     ideal_mass = float(np.trapezoid(ideal_flow, p.times))
     return measured / ideal_mass
 
@@ -128,9 +126,8 @@ def thrust_coefficient(
     chamber: ChamberPressure,
     region: Burn,
     motor: MotorConfig,
-    ambient_psi: float = 14.696,
-    settle: float = 2.0,
-    min_chamber_psi: float = 30.0,
+    settle: Duration = s(2.0),
+    min_chamber: Pressure = psia(45.0),
 ) -> Channel:
     """Thrust coefficient: thrust over absolute chamber pressure times throat area.
 
@@ -146,8 +143,7 @@ def thrust_coefficient(
 
     # Near zero pressure the ratio is meaningless. Drop those samples rather
     # than divide, so the series may start after the region does.
-    kept = pressure > min_chamber_psi
-    cf = (force.values[kept] - tare) / (
-        (pressure[kept] + ambient_psi) * _PA_PER_PSI * motor.nozzle.throat_area
-    )
+    kept = pressure > min_chamber
+    cf = (force.values[kept] - tare) / (pressure[kept] * motor.nozzle.throat_area)
+
     return Channel("thrust_coefficient", force.times[kept], cf, unit="")

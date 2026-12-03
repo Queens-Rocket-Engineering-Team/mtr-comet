@@ -1,4 +1,4 @@
-device_timestamp_s,LCFill_kg,LCThrust_N,PTCombustionChamber_psi,PTN2OSupply_psi,PTN2Supply_psi,PTPreInjector_psi,PTRun_psi,TCCombustionChamber_K,TCRun_K,ignCurrent_A,ignResistance_ohm
+device_timestamp_s,LCFill_kg,LCThrust_N,PTCombustionChamber_psig,PTN2OSupply_psig,PTN2Supply_psig,PTPreInjector_psig,PTRun_psig,TCCombustionChamber_K,TCRun_K,ignCurrent_A,ignResistance_ohm
 89170.0770,41.7900,0.7300,-3.4900,493.2200,183.4700,-249.8100,497.4500,2244.5800,2244.5800,0.0100,3274.6400
 89170.1760,41.8200,0.6700,-3.5300,494.3600,183.4700,-250.1500,497.2600,2244.5800,2244.5800,0.0100,3274.6400
 89170.2690,41.7900,0.7300,-3.6100,493.9000,183.4800,-249.7700,498.2900,2244.5800,2244.5800,0.0100,3274.6400

@@ -1,7 +1,8 @@
 # Test data
 
 Real test traces used as fixtures. Values are exactly as exported or published; the
-only edits were column renames to the `name_unit` format. Each CSV has a `.yaml`
+only edits were column renames to the `name_unit` format, and pressure columns
+renamed from `_psi` to `_psig` (QRET and Waterloo) so the header says gauge or absolute. Each CSV has a `.yaml`
 descriptor next to it naming the channels and their sensor ranges.
 
 **cold-flow-2026-03-06-slice.csv**, QRET cold flow, March 2026, 10 Hz. Three sensors
@@ -21,6 +22,6 @@ and 5.272 s, marked where the drop begins. The paper is on arXiv under its
 non-exclusive distribution licence; cite it if these numbers are used beyond tests.
 
 **waterloo-stf-2018.csv**, Waterloo Rocketry static fire from their OpenThrustPy repo
-(GPL v3), 20 Hz. The source states no units, so psi, kg and N are assumed, and the
+(GPL v3), 20 Hz. The source states no units, so psig, kg and N are assumed (gauge is a guess), and the
 chamber pressure channel rises through the burn while thrust falls, so it is not
 trusted. No events are published; the oxidizer mass flow collapses at about 10 s.

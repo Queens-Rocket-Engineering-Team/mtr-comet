@@ -13,6 +13,7 @@ from comet.analysis.metrics import (
 )
 from comet.core.regions import crop, mean
 from comet.core.types import Channel, Region, Run
+from comet.core.units import psi_delta
 from comet.ingest import ingest
 
 
@@ -41,7 +42,7 @@ def test_hotfire_mass_used_from_csv(hotfire_run: Run):
             burn,
         ),
         burn,
-    ) == pytest.approx(184, abs=2)
+    ) == pytest.approx(psi_delta(184), abs=psi_delta(2))
 
 
 def test_hotfire_discharge_coefficient_through_api(hotfire_run: Run):
