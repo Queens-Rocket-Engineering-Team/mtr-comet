@@ -11,14 +11,11 @@ from comet.analysis.detectors import (
 )
 from comet.core.types import Channel, Region
 from comet.ingest import ingest
-from comet.ingest.adapter import QRETCsvAdapter
 
 
 def test_detector_tank_pressure_drop():
-    d = np.genfromtxt(
-        "tests/data/cold-flow-2026-03-06-slice.csv", delimiter=",", names=True
-    )
-    pressure = Channel("PTRun", d["device_timestamp_s"], d["PTRun_psi"], unit="psi")
+    run = ingest(Path("tests/data/cold-flow-2026-03-06.yaml"))
+    pressure = run.channel("tank_pressure")
 
     flow_region = tank_pressure_drop(pressure)
 
@@ -30,10 +27,7 @@ def test_detector_tank_pressure_drop():
 
 
 def test_mass_and_pressure_detectors_agree():
-    run = QRETCsvAdapter().ingest(
-        "tests/data/cold-flow-2026-03-06-slice.csv",
-        tags={"PTRun": ["tank_pressure"], "LCFill": ["tank_mass"]},
-    )
+    run = ingest(Path("tests/data/cold-flow-2026-03-06.yaml"))
     by_pressure = tank_pressure_drop(run.channel("tank_pressure"))
     by_mass = tank_mass_drop(run.channel("tank_mass"))
     assert by_mass.start == pytest.approx(by_pressure.start, abs=1.0)

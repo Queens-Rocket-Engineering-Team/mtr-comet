@@ -5,7 +5,7 @@ from typing import Annotated
 import numpy as np
 from pydantic import BaseModel
 
-from comet.core.units import FORCE, MASS, PRESSURE
+from comet.core.units import FORCE, MASS, PRESSURE, STANDARD_ATMOSPHERE_PA
 
 
 @dataclass(frozen=True)
@@ -67,6 +67,8 @@ class Run:
     channels: dict[str, Channel]
     faults: tuple[Fault, ...] = ()
     motor: MotorConfig | None = None
+    ambient: float = STANDARD_ATMOSPHERE_PA
+    """Ambient pressure in Pa, used to turn gauge readings into absolute ones"""
 
     def channel(self, tag: str) -> Channel:
         found = [c for c in self.channels.values() if tag in c.tags]

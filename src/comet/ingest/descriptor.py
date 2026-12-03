@@ -8,14 +8,20 @@ from comet.core.types import MotorConfig
 
 class ChannelSpec(BaseModel):
     tags: list[str] = []
-    range: tuple[float, float] | None = None
-    debounce: float | None = None
+    range: tuple[str, str] | None = None
+    """Physical sensor limits with units, e.g. ["-15 psig", "1000 psig"]"""
+
+    debounce: str | None = None
+    """Shortest real state for a state channel, e.g. "0.05 s\""""
 
 
 class Descriptor(BaseModel):
     data: Path
     format: str = "qret_csv"
     motor: Path | None = None
+    ambient: str | None = None
+    """Ambient pressure during the test, e.g. "14.5 psia\""""
+
     channels: dict[str, ChannelSpec] = {}
 
 

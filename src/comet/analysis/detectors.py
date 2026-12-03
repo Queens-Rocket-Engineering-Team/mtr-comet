@@ -12,11 +12,24 @@ from comet.core.types import (
     TankPressure,
     Thrust,
 )
+from comet.core.units import (
+    Duration,
+    Force,
+    Fraction,
+    MassFlowRate,
+    N,
+    PressureRate,
+    kg_per_s,
+    psi_per_s,
+    s,
+)
 
 
 @detector(kind="cold_flow")
 def tank_pressure_drop(
-    p: TankPressure, rate_threshold: float = 50.0, window: float = 1.0
+    p: TankPressure,
+    rate_threshold: PressureRate = psi_per_s(50),
+    window: Duration = s(1.0),
 ) -> Region:
     """Interval where tank pressure falls faster than `rate_threshold`."""
     return _falling_interval(p, rate_threshold, window, "cold_flow")
@@ -24,9 +37,9 @@ def tank_pressure_drop(
 
 @detector(kind="cold_flow")
 def tank_mass_drop(
-    m: TankMass, rate_threshold: float = 0.5, window: float = 1.0
+    m: TankMass, rate_threshold: MassFlowRate = kg_per_s(0.5), window: Duration = s(1.0)
 ) -> Region:
-    """Interval where tank mass falls faster than `rate_threshold` (kg/s)."""
+    """Interval where tank mass falls faster than `rate_threshold`."""
     return _falling_interval(m, rate_threshold, window, "cold_flow")
 
 
@@ -44,8 +57,8 @@ def _falling_interval(
 
 
 @detector(kind="burn")
-def thrust_above(thrust: Thrust, threshold: float = 100.0) -> Region:
-    """Interval where thrust exceeds threshold (N)."""
+def thrust_above(thrust: Thrust, threshold: Force = N(100)) -> Region:
+    """Interval where thrust exceeds `threshold`."""
     idx = np.flatnonzero(thrust.values > threshold)
     if len(idx) == 0:
         raise ValueError(f"{thrust.name}: never exceeds {threshold} {thrust.unit}")
@@ -69,9 +82,9 @@ LIQUID_DEPLETION_TREND_WINDOW = (1.6, 0.5)
 @detector(kind="liquid_phase")
 def liquid_phase(
     chamber: ChamberPressure,
-    smoothing: float = 0.5,
-    threshold: float = 0.05,
-    min_level: float = 0.25,
+    smoothing: Duration = s(0.5),
+    threshold: Fraction = 0.05,
+    min_level: Fraction = 0.25,
 ) -> Region:
     """The part of the burn fed by liquid oxidizer, found from chamber pressure.
 
@@ -102,8 +115,7 @@ def liquid_phase(
     if trend is None:
         raise ValueError(f"{chamber.name}: burn too short to fit a liquid-phase trend")
 
-    # Depletion is the first moment pressure falls a fraction below that line,
-    # searching from where the trend fit began.
+    # Depletion is the first moment pressure falls a fraction below that line.
     departed = (t > steepest_fall - LIQUID_DEPLETION_TREND_WINDOW[0]) & (
         p < (1 - threshold) * trend
     )
@@ -145,8 +157,9 @@ def run_valve_open(valve: RunValve) -> Region:
     closes = np.flatnonzero(np.diff(valve.values) == -1) + 1
     if len(opens) == 0:
         raise ValueError(f"{valve.name}: never opens")
-    # The valve is closed at the end only if the last edge was a close. Otherwise
-    # it was still open when the data ended, and the region has no end.
-    closed_at_end = len(closes) > 0 and closes[-1] > opens[-1]
-    end = float(valve.times[closes[-1]]) if closed_at_end else None
+    end = (
+        float(valve.times[closes[-1]])
+        if len(closes) and closes[-1] > opens[-1]
+        else None
+    )
     return Region("run_valve_open", float(valve.times[opens[0]]), end)
