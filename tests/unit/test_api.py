@@ -92,3 +92,14 @@ def test_series_output_unit_is_checked():
     run = Run({"X": Channel("X", t, t, "", frozenset({"test_only"}))})
     with pytest.raises(TypeError, match="wrong_series_unit"):
         comet.api.compute(run, "wrong_series_unit")
+
+
+@metric
+def sample_count(ch: TestOnly) -> Dimensionless:
+    return len(ch.values)
+
+
+def test_integer_result_is_accepted():
+    t = np.arange(3.0)
+    run = Run({"X": Channel("X", t, t, "", frozenset({"test_only"}))})
+    assert comet.api.compute(run, "sample_count") == 3

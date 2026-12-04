@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from numbers import Real
 from typing import Annotated, get_args, get_origin, get_type_hints
 
 from comet.core import units
@@ -96,7 +97,7 @@ def _check_output(name: str, fn, result) -> None:
             raise TypeError(
                 f"{name}: returned {unit!r}, expected a series in {out.dim.si!r}"
             )
-    elif not isinstance(result, float):
+    elif not isinstance(result, Real):
         raise TypeError(f"{name}: returned {type(result).__name__}, expected a number")
 
 
