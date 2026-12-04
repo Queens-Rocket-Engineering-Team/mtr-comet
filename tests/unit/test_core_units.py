@@ -94,3 +94,8 @@ def test_display_uses_team_units():
     assert display(psi_per_s(50), PRESSURE_RATE, 100_000.0) == "50.00 psi/s"
     assert display(1.5, MASS_FLOW_RATE, 100_000.0) == "1.50 kg/s"
     assert display(0.353, DIMENSIONLESS, 100_000.0) == "0.35"
+
+
+def test_wrong_dimension_is_reported_before_pressure_rules():
+    with pytest.raises(ValueError, match="expected s"):
+        parse("30 psig", DURATION, 100_000.0)

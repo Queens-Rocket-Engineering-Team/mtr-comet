@@ -97,13 +97,13 @@ _SI_UNITS = ("Pa", "Pa/s", "N", "N*s", "kg", "kg/s", "s", "m", "K", "A", "V", "o
 
 
 def to_si(
-    values: ArrayLike, unit: str, ambient_pa: float | None, level: bool = True
+    values: ArrayLike, unit: str, ambient_pa: float | None, dim: Dimension | None = None
 ) -> tuple[NDArray[np.float64], str]:
     """Convert values written in `unit` to SI. Returns the converted values and
     the SI unit.
 
-    `values` is a single number or an array. `level` says if a pressure is a
-    level (and not a difference), gauge pressure has `ambient_pa` added to it.
+    `values` is a single number or an array. With `dim`, the unit must have that
+    dimension. Without it, any dimension goes and a pressure is taken as a level.
     """
     import pint  # already loaded by _registry, needed for its error type
 
@@ -124,9 +124,16 @@ def to_si(
     if si is None:
         raise ValueError(f"unit {unit!r} has no known SI unit")
 
+    # Check for dimension mismatch
+    if dim is not None and si != dim.si:
+        raise ValueError(
+            f"{unit!r} is in {si or 'no unit'}, expected {dim.si or 'no unit'}"
+        )
+
     # Handle leveled (gauge/absolute) pressures vs pressure differences.
     # SI (Pascals) are always absolute
     stated = unit in _GAUGE or unit in _ABSOLUTE
+    level = dim.level if dim is not None else True
     if si == "Pa" and level and not stated and unit != "Pa":
         raise ValueError(
             f"pressure unit {unit!r} must say gauge or absolute, e.g. psig or psia"
@@ -165,12 +172,8 @@ def parse(text: str, dim: Dimension, ambient_pa: float | None) -> float:
     if not unit and dim.si:
         raise ValueError(f"{text!r} needs a unit, e.g. '{text} {dim.si}'")
 
-    # Convert to SI
-    values, si = to_si([float(number)], unit, ambient_pa, dim.level)
-    if si != dim.si:
-        raise ValueError(
-            f"{text!r} is in {si or 'no unit'}, expected {dim.si or 'no unit'}"
-        )
+    # Convert to SI, exception on mismatched dimension
+    values, _ = to_si([float(number)], unit, ambient_pa, dim)
     return float(values[0])
 
 
