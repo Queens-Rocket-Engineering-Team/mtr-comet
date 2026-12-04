@@ -124,9 +124,10 @@ def to_si(
     if si is None:
         raise ValueError(f"unit {unit!r} has no known SI unit")
 
-    # Handle leveled (gauge/absolute) pressures vs pressure differences
+    # Handle leveled (gauge/absolute) pressures vs pressure differences.
+    # SI (Pascals) are always absolute
     stated = unit in _GAUGE or unit in _ABSOLUTE
-    if si == "Pa" and level and not stated:
+    if si == "Pa" and level and not stated and unit != "Pa":
         raise ValueError(
             f"pressure unit {unit!r} must say gauge or absolute, e.g. psig or psia"
         )

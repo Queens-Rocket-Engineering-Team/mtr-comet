@@ -8,7 +8,7 @@ Column names end in their unit: `PT202_psig`, `LCThrust_N`, `LCFill_kg`. Ingest
 fails on a column with a missing or unknown unit.
 
 Pressure columns must be gauge or absolute: `psig`, `psia`, `barg`, `bara`, `kPag`
-or `kPaa`. Plain `psi` fails ingest. N2O properties need absolute pressure, so specifying gauge or absolute helps reduce errors.
+or `kPaa`. Plain `psi` fails ingest. N2O properties need absolute pressure, so specifying gauge or absolute helps reduce errors. `Pa` always counts as absolute per SI convention.
 
 ## Descriptors
 
