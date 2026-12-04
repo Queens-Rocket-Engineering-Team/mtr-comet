@@ -38,6 +38,12 @@ def test_level_needs_gauge_or_absolute():
         parse("30 psi", PRESSURE, 100_000.0)
 
 
+def test_plain_pa_is_an_absolute_level():
+    assert parse("101325 Pa", PRESSURE, None) == 101_325.0
+    with pytest.raises(ValueError, match="gauge or absolute"):
+        parse("101.3 kPa", PRESSURE, None)
+
+
 def test_difference_refuses_gauge():
     assert parse("5 psi", PRESSURE_DIFFERENCE, None) == pytest.approx(psia(5))
     with pytest.raises(ValueError):
