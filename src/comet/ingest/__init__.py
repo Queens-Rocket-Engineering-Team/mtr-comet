@@ -54,8 +54,6 @@ def ingest(path: Path) -> Run:
     # Check each channel against its physical range and debounce
     faults = []
     for name, spec in d.channels.items():
-        if name not in channels:
-            continue
         ch = channels[name]
         try:
             if spec.range:
