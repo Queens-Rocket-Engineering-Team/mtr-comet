@@ -24,7 +24,7 @@ channels:
 absolute ones. If you leave it out, ingest warns and uses 101325 Pa (14.696 psia),
 which is close enough near sea level.
 
-`range` and `debounce` need units too.
+`range` and `debounce` need units too. Columns not listed under `channels` are ignored.
 
 ## Plugins
 
