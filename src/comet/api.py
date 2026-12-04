@@ -48,7 +48,11 @@ def call(run: Run, name: str, regions: Mapping[str, Region] = {}, **settings):
     for param, tag in channel_inputs(fn).items():
         ch = run.channel(tag)
         dim = dimension(hints[param])
-        assert dim is not None  # the plugin decorators refuse channels without one
+
+        # Secondary check on missing dimensions
+        if dim is None:
+            raise TypeError(f"{name}: {param!r} needs a dimension")
+
         if ch.unit != dim.si:
             raise ValueError(
                 f"{name}: channel tagged {tag!r} is in {ch.unit!r}, expected {dim.si!r}"
