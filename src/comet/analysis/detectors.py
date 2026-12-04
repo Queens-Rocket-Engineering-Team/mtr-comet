@@ -90,7 +90,7 @@ def liquid_phase(
 
     `smoothing` is a median filter width in seconds, `threshold` the fraction below
     the pre-depletion trend that counts as depletion, `min_level` the fraction of
-    peak pressure that counts as burning.
+    peak pressure that counts as burning. Both fractions are of **absolute** pressure.
     """
     pressure = despike(chamber, window=smoothing)
     t, p = pressure.times, pressure.values
