@@ -34,9 +34,17 @@ def ingest(path: Path) -> Run:
     tags = {name: spec.tags for name, spec in d.channels.items()}
     raw = ADAPTERS[d.format]().ingest(str(d.data), tags)
 
-    # Convert every channel to SI, naming the column if its unit is bad
+    # Only channels named in the descriptor are used, other columns are ignored
     channels = {}
-    for name, ch in raw.channels.items():
+    for name in d.channels:
+        if name not in raw.channels:
+            raise ValueError(
+                f"channel {name} is in the descriptor but not the data, "
+                "or its column has no unit"
+            )
+        ch = raw.channels[name]
+
+        # Convert each channel to SI
         try:
             values, si = to_si(ch.values, ch.unit, ambient)
         except ValueError as e:

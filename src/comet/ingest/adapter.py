@@ -31,7 +31,10 @@ class QRETCsvAdapter:
             times = sensor_df[timestamp_col].to_numpy()
             values = sensor_df[sensor].to_numpy()
 
-            name, unit = split_unit(sensor)
+            # Columns without a unit can't be used, so skip them
+            name, _, unit = sensor.rpartition("_")
+            if not name or not unit:
+                continue
 
             channels[name] = Channel(
                 name=name,
