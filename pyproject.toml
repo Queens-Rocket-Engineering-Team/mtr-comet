@@ -70,7 +70,6 @@ ignore_imports = [
   "comet.cli -> comet.analysis.detectors",
   "comet.cli -> comet.analysis.metrics",
   "comet.cli -> comet.core.plugins",
-  "comet.cli -> comet.core.regions",
   "comet.cli -> comet.core.types",
   "comet.cli -> comet.ingest",
 ]
