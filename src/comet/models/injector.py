@@ -1,5 +1,8 @@
 """Injector flow models. Plain functions over SI numbers or arrays, no channels."""
 
+import math
+from typing import Literal
+
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
@@ -22,26 +25,38 @@ def spi_mass_flow(
     return cd * area_m2 * np.sqrt(2 * np.asarray(density_kg_m3, dtype=float) * drop)
 
 
-def hem_mass_flux(
-    density_down_kg_m3: ArrayLike,
-    enthalpy_drop_j_kg: ArrayLike,
-) -> NDArray[np.float64]:
-    """Homogeneous equilibrium mass flux at the measured outlet pressure."""
-    drop = np.asarray(enthalpy_drop_j_kg, dtype=float)
-    if np.any(drop <= 0):
-        raise ValueError("HEM requires a positive isentropic enthalpy drop")
-    return np.asarray(density_down_kg_m3, dtype=float) * np.sqrt(2 * drop)
+def regression_ideal_flow(
+    area_m2: float,
+    inlet_pa: float,
+    inlet_enthalpy_j_kg: float,
+    outlet_pa: float,
+    model: Literal["spi", "hem", "dyer"],
+) -> float:
+    """Original experimental injector equations evaluated at Cd = 1."""
+    from CoolProp.CoolProp import PropsSI
 
+    fluid = "N2O"
+    drop = inlet_pa - outlet_pa
+    if inlet_pa <= 0 or outlet_pa <= 0 or drop <= 0:
+        raise ValueError("invalid injector pressures")
+    if model in ("spi", "dyer"):
+        density_in = PropsSI("D", "P", inlet_pa, "H", inlet_enthalpy_j_kg, fluid)
+        spi = area_m2 * math.sqrt(2 * density_in * drop)
+        if model == "spi":
+            return spi
 
-def dyer_mass_flow(
-    spi_flow: ArrayLike,
-    hem_flow: ArrayLike,
-    pressure_drop_pa: ArrayLike,
-    saturation_drop_pa: ArrayLike,
-) -> NDArray[np.float64]:
-    """Blend ideal SPI and HEM flows using the Dyer pressure weighting."""
-    saturation_drop = np.asarray(saturation_drop_pa, dtype=float)
-    if np.any(saturation_drop <= 0):
+    if model not in ("hem", "dyer"):
+        raise ValueError(f"unknown Cd model: {model}")
+    entropy = PropsSI("S", "P", inlet_pa, "H", inlet_enthalpy_j_kg, fluid)
+    h_out = PropsSI("H", "P", outlet_pa, "S", entropy, fluid)
+    density_out = PropsSI("D", "P", outlet_pa, "S", entropy, fluid)
+    hem = area_m2 * density_out * math.sqrt(2 * (inlet_enthalpy_j_kg - h_out))
+    if model == "hem":
+        return hem
+
+    temperature_k = PropsSI("T", "P", inlet_pa, "H", inlet_enthalpy_j_kg, fluid)
+    p_sat = PropsSI("P", "T", temperature_k, "Q", 0, fluid)
+    if p_sat <= outlet_pa:
         raise ValueError("Dyer requires outlet pressure below saturation pressure")
-    weight = np.sqrt(np.asarray(pressure_drop_pa, dtype=float) / saturation_drop)
-    return (weight * np.asarray(spi_flow) + np.asarray(hem_flow)) / (1 + weight)
+    weight = math.sqrt(drop / (p_sat - outlet_pa))
+    return (weight * spi + hem) / (1 + weight)

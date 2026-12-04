@@ -83,8 +83,11 @@ def compute_cold_flow_cd(
     run: Run,
     start: float,
     end: float,
+    start_mass_kg: float | None = None,
+    end_mass_kg: float | None = None,
     area_m2: float | None = None,
     model: Literal["spi", "hem", "dyer"] = "spi",
+    mass_degree: int = 2,
 ) -> float:
     """Compute model-specific Cd in a selected liquid cold-flow interval."""
     roles = ("preinjector_pressure", "chamber_pressure", "tank_pressure", "tank_mass")
@@ -103,4 +106,12 @@ def compute_cold_flow_cd(
                 "supply --area-m2 or specify a motor YAML in the descriptor"
             )
         area_m2 = run.motor.injector.area
-    return cold_flow_cd(*channels, Region("cold_flow", start, end), area_m2, model)
+    return cold_flow_cd(
+        *channels,
+        Region("cold_flow", start, end),
+        area_m2,
+        start_mass_kg,
+        end_mass_kg,
+        model,
+        mass_degree,
+    )

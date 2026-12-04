@@ -42,3 +42,80 @@ def savitzky_golay(ch: Channel, window: int = 15, polyorder: int = 2) -> Channel
     return Channel(
         ch.name, ch.times, savgol_filter(ch.values, window, polyorder), ch.unit, ch.tags
     )
+
+
+def area_constrained_mass_flow(
+    t: np.ndarray,
+    m: np.ndarray,
+    initial_mass: float,
+    final_mass: float,
+    degree: int = 2,
+) -> np.ndarray:
+    """Differentiate the monotone endpoint- and area-constrained mass fit."""
+    from scipy.integrate import trapezoid
+    from scipy.optimize import minimize
+
+    if len(t) < degree + 1:
+        raise ValueError("too few shared samples for the mass polynomial")
+    if degree < 2:
+        raise ValueError("Degree must be at least 2.")
+
+    # Normalize time between 0 and 1
+    duration = t[-1] - t[0]
+    u = (t - t[0]) / duration
+
+    # Define linear curve connecting endpoints
+    baseline = initial_mass + (final_mass - initial_mass) * u
+
+    # Define polynomial correction terms
+    basis = [
+        np.polynomial.Polynomial([0, 1, -1]) * np.polynomial.Polynomial([0, -1, 2]) ** k
+        for k in range(degree - 1)
+    ]
+
+    # Calculate area constraint
+    area_error = trapezoid(m - baseline, t)
+    areas = np.array([trapezoid(p(u), t) for p in basis])
+
+    # Define objective function
+    def objective(coefficients):
+        smoothed = baseline.copy()
+
+        for c, p in zip(coefficients, basis, strict=True):
+            smoothed += c * p(u)
+
+        return np.sum((m - smoothed) ** 2)
+
+    # Enforce zero signed area
+    area_constraint = {"type": "eq", "fun": lambda c: np.dot(areas, c) - area_error}
+
+    # Enforce decreasing mass throughout the interval
+    def slope_constraint(coefficients):
+
+        grid = np.linspace(0, 1, 500)
+        derivative = np.full_like(grid, final_mass - initial_mass)
+
+        for c, p in zip(coefficients, basis, strict=True):
+            derivative += c * p.deriv()(grid)
+
+        return -derivative
+
+    # Optimize polynomial coefficients
+    result = minimize(
+        objective,
+        np.zeros(len(basis)),
+        method="SLSQP",
+        constraints=[area_constraint, {"type": "ineq", "fun": slope_constraint}],
+        options={"maxiter": 2000, "ftol": 1e-10},
+    )
+
+    if not result.success:
+        raise ValueError(f"Polynomial fitting failed: {result.message}")
+
+    # Construct fitted polynomial
+    polynomial = np.polynomial.Polynomial([initial_mass, final_mass - initial_mass])
+
+    for c, p in zip(result.x, basis, strict=True):
+        polynomial += c * p
+
+    return -polynomial.deriv()(u) / duration

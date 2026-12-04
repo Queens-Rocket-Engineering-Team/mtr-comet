@@ -72,6 +72,14 @@ def cold_flow_cd(
         float, typer.Option(help="Liquid window start on the CSV clock (s)")
     ],
     end: Annotated[float, typer.Option(help="Liquid window end on the CSV clock (s)")],
+    start_mass_kg: Annotated[
+        float | None,
+        typer.Option(help="Override the first measured mass in the window"),
+    ] = None,
+    end_mass_kg: Annotated[
+        float | None, typer.Option(help="Override the last measured mass in the window")
+    ] = None,
+    mass_degree: Annotated[int, typer.Option(help="Mass polynomial degree", min=2)] = 2,
     area_m2: Annotated[
         float | None, typer.Option(help="Total injector area (m²)")
     ] = None,
@@ -88,7 +96,16 @@ def cold_flow_cd(
     failed = False
     for name in models:
         try:
-            cd = api.compute_cold_flow_cd(run, start, end, area_m2, name)
+            cd = api.compute_cold_flow_cd(
+                run,
+                start,
+                end,
+                start_mass_kg,
+                end_mass_kg,
+                area_m2=area_m2,
+                model=name,
+                mass_degree=mass_degree,
+            )
         except (ValueError, LookupError, OverflowError) as exc:
             typer.echo(f"{name}: {exc}", err=True)
             failed = True

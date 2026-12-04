@@ -2,7 +2,7 @@ from typing import Literal
 
 import numpy as np
 
-from comet.analysis.filters import despike
+from comet.analysis.filters import area_constrained_mass_flow, despike
 from comet.core.plugins import metric
 from comet.core.regions import (
     before,
@@ -27,13 +27,8 @@ from comet.core.types import (
     Thrust,
 )
 from comet.core.units import PA_PER_PSI
-from comet.models.injector import dyer_mass_flow, hem_mass_flux, spi_mass_flow
-from comet.models.nitrous import (
-    PRESSURE_CEILING_PA,
-    PRESSURE_FLOOR_PA,
-    n2o_injector_states,
-    n2o_saturated_density,
-)
+from comet.models.injector import regression_ideal_flow, spi_mass_flow
+from comet.models.nitrous import n2o_saturated_density, n2o_saturated_liquid_enthalpy
 
 
 @metric(unit="kg/s")
@@ -137,69 +132,71 @@ def cold_flow_cd(
     mass: TankMass,
     region: ColdFlow,
     area_m2: float,
+    start_mass_kg: float | None = None,
+    end_mass_kg: float | None = None,
     model: Literal["spi", "hem", "dyer"] = "spi",
-    ambient_psi: float = 14.696,
+    mass_degree: int = 2,
 ) -> float:
-    """Regress measured flow on ideal model flow in a supplied liquid N2O window.
-
-    Fit a straight line to the measured mass to estimate flow over the window.
-    Pressure channels are gauge psi, and tank mass is in kg.
-    """
+    """Apply the area-constrained flow fit and isenthalpic Cd regression."""
     if not np.isfinite(area_m2) or area_m2 <= 0:
         raise ValueError("injector area must be finite and positive")
     if mass.unit != "kg" or any(ch.unit != "psi" for ch in (upstream, chamber, tank)):
-        raise ValueError(
-            "Cd requires tank mass in kg and gauge pressure channels in psi"
-        )
+        raise ValueError("Cd requires kg and psi channels")
     if region.end is None or not np.isfinite([region.start, region.end]).all():
         raise ValueError("Cd requires a finite liquid-flow window")
     if region.end <= region.start:
         raise ValueError("liquid-flow end must be after its start")
+    # Match CSV rows. Interpolating or adding window endpoints changes the fit.
+    times = tank.times[(tank.times >= region.start) & (tank.times <= region.end)]
+    for channel in (upstream, chamber, mass):
+        times = np.intersect1d(times, channel.times)
+    if times.size == 0:
+        raise ValueError("no shared sensor timestamps in the liquid-flow window")
+    mass_values = values_at(mass, times)
+    if start_mass_kg is None:
+        start_mass_kg = float(mass_values[0])
+    if end_mass_kg is None:
+        end_mass_kg = float(mass_values[-1])
+    if not np.isfinite([start_mass_kg, end_mass_kg]).all() or not (
+        start_mass_kg > end_mass_kg >= 0
+    ):
+        raise ValueError(
+            "endpoint masses must be finite, nonnegative and decreasing. "
+            "Use mass overrides if the measured endpoints are noisy."
+        )
+    measured = area_constrained_mass_flow(
+        times - times[0],
+        mass_values,
+        start_mass_kg,
+        end_mass_kg,
+        mass_degree,
+    )
+    p_tank = values_at(tank, times) * PA_PER_PSI
+    p_in = values_at(upstream, times) * PA_PER_PSI
+    p_out = values_at(chamber, times) * PA_PER_PSI
+    drop = p_in - p_out
+    keep = (drop >= 180 * PA_PER_PSI) & (drop <= 240 * PA_PER_PSI)
+    keep &= np.isfinite(p_tank) & (p_tank > 0)
+    ideal_flow = np.full(times.shape, np.nan)
+    # Preserve the reference script's recorded-psi convention for parity.
+    for i in np.flatnonzero(keep):
+        try:
+            h_tank = n2o_saturated_liquid_enthalpy(p_tank[i])
+            ideal_flow[i] = regression_ideal_flow(
+                area_m2, p_in[i], h_tank, p_out[i], model
+            )
+        except (ValueError, OverflowError, ZeroDivisionError):
+            continue
 
-    measured = crop(mass, region)
-    samples = (mass.times >= region.start) & (mass.times <= region.end)
-    if np.count_nonzero(samples) < 3:
+    valid = np.isfinite(ideal_flow) & np.isfinite(measured) & (ideal_flow > 0)
+    # The original recovered ideal flow from the pointwise Cd, dropping zero-flow rows.
+    valid &= measured != 0
+    if not np.any(valid):
         raise ValueError(
-            "liquid-flow window needs at least three measured mass samples"
+            "no valid model rows after the 180–240 psi pressure-drop filter"
         )
-    slope, _ = np.polyfit(measured.times - region.start, measured.values, 1)
-    if not np.isfinite(slope) or slope >= 0:
-        raise ValueError("tank mass must fall over the liquid-flow window")
-
-    p = crop(tank, region)
-    p_abs = (p.values + ambient_psi) * PA_PER_PSI
-    drop = values_at(upstream, p.times) - values_at(chamber, p.times)
-    if not np.isfinite([p_abs, drop]).all():
-        raise ValueError("non-finite pressure in the liquid-flow window")
-    if np.any((p_abs < PRESSURE_FLOOR_PA) | (p_abs > PRESSURE_CEILING_PA)):
-        raise ValueError("absolute tank pressure is outside the N2O saturation table")
-    if np.any(drop <= 0):
-        raise ValueError(
-            "select a liquid-flow window with positive injector pressure drop"
-        )
-    drop_pa = drop * PA_PER_PSI
-    if model == "spi":
-        density = n2o_saturated_density(p_abs, liquid=True)
-        ideal = spi_mass_flow(area_m2, density, drop_pa)
-    elif model in {"hem", "dyer"}:
-        outlet_pa = (values_at(chamber, p.times) + ambient_psi) * PA_PER_PSI
-        if np.any(outlet_pa <= 0):
-            raise ValueError("outlet absolute pressure must be positive")
-        inlet_pa = outlet_pa + drop_pa
-        density_in, density_out, enthalpy_drop = n2o_injector_states(
-            p_abs, inlet_pa, outlet_pa
-        )
-        ideal = area_m2 * hem_mass_flux(density_out, enthalpy_drop)
-        if model == "dyer":
-            spi = spi_mass_flow(area_m2, density_in, drop_pa)
-            ideal = dyer_mass_flow(spi, ideal, drop_pa, p_abs - outlet_pa)
-    else:
-        raise ValueError(f"unknown Cd model: {model}")
-    if not np.isfinite(ideal).all() or np.any(ideal <= 0):
-        raise ValueError(
-            "model did not produce positive finite flow throughout the window"
-        )
-    return float(-slope * np.sum(ideal) / np.dot(ideal, ideal))
+    x = ideal_flow[valid]
+    return float(np.sum(x * measured[valid]) / np.sum(x**2))
 
 
 @metric(unit="")
