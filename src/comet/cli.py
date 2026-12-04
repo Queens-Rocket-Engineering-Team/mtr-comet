@@ -57,5 +57,10 @@ def report(descriptor: Path):
         if plugin.kind != "metric" or not api.applicable(run, name, regions):
             continue
         short = name.removeprefix("metric/")
-        value = api.compute(run, short, regions)
+        # One failing metric shouldn't hide the rest, same as the detectors above
+        try:
+            value = api.compute(run, short, regions)
+        except (ValueError, TypeError) as e:
+            typer.echo(f"warning: {short}: {e}", err=True)
+            continue
         typer.echo(f"{short}: {api.display(run, short, value)}")
