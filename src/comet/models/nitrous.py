@@ -44,3 +44,25 @@ def n2o_saturated_density(
         np.interp(p, grid, rho_liquid),
         np.interp(p, grid, rho_vapour),
     )
+
+
+def n2o_injector_states(
+    tank_pa: NDArray[np.float64],
+    inlet_pa: NDArray[np.float64],
+    outlet_pa: NDArray[np.float64],
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """Inlet/outlet densities and isentropic enthalpy drop for the original models.
+
+    Use the tank saturation temperature with measured inlet pressure. The outlet
+    state is at measured outlet pressure and inlet entropy.
+    """
+    from CoolProp.CoolProp import PropsSI
+
+    fluid = "NitrousOxide"
+    temperature = PropsSI("T", "P", tank_pa, "Q", 0, fluid)
+    density_in = PropsSI("Dmass", "P", inlet_pa, "T", temperature, fluid)
+    entropy_in = PropsSI("Smass", "P", inlet_pa, "T", temperature, fluid)
+    enthalpy_in = PropsSI("Hmass", "P", inlet_pa, "T", temperature, fluid)
+    density_out = PropsSI("Dmass", "P", outlet_pa, "Smass", entropy_in, fluid)
+    enthalpy_out = PropsSI("Hmass", "P", outlet_pa, "Smass", entropy_in, fluid)
+    return density_in, density_out, enthalpy_in - enthalpy_out

@@ -1,6 +1,7 @@
 from collections.abc import Mapping
-from typing import Annotated, get_args, get_origin, get_type_hints
+from typing import Annotated, Literal, get_args, get_origin, get_type_hints
 
+from comet.analysis.metrics import cold_flow_cd
 from comet.core.plugins import REGISTRY
 from comet.core.types import Channel, MotorConfig, Region, Run, Tag
 
@@ -76,3 +77,30 @@ def compute(
 
 def needs_motor(fn) -> bool:
     return MotorConfig in get_type_hints(fn).values()
+
+
+def compute_cold_flow_cd(
+    run: Run,
+    start: float,
+    end: float,
+    area_m2: float | None = None,
+    model: Literal["spi", "hem", "dyer"] = "spi",
+) -> float:
+    """Compute model-specific Cd in a selected liquid cold-flow interval."""
+    roles = ("preinjector_pressure", "chamber_pressure", "tank_pressure", "tank_mass")
+    channels = [run.channel(role) for role in roles]
+    required = {ch.name for ch in channels}
+    for fault in run.faults:
+        if (
+            fault.channel in required
+            and fault.region.start <= end
+            and (fault.region.end is None or fault.region.end >= start)
+        ):
+            raise ValueError(f"{fault.channel}: {fault.kind} overlaps the Cd window")
+    if area_m2 is None:
+        if run.motor is None:
+            raise ValueError(
+                "supply --area-m2 or specify a motor YAML in the descriptor"
+            )
+        area_m2 = run.motor.injector.area
+    return cold_flow_cd(*channels, Region("cold_flow", start, end), area_m2, model)

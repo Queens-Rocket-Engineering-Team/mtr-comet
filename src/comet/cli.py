@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Annotated, Literal
 
 import typer
 
@@ -62,3 +63,36 @@ def report(descriptor: Path):
         if isinstance(value, Channel):
             value = mean(value, span(value))
         typer.echo(f"{short}: {value:.2f} {plugin.unit}")
+
+
+@app.command("cold-flow-cd")
+def cold_flow_cd(
+    descriptor: Path,
+    start: Annotated[
+        float, typer.Option(help="Liquid window start on the CSV clock (s)")
+    ],
+    end: Annotated[float, typer.Option(help="Liquid window end on the CSV clock (s)")],
+    area_m2: Annotated[
+        float | None, typer.Option(help="Total injector area (m²)")
+    ] = None,
+    model: Literal["all", "spi", "hem", "dyer"] = "all",
+):
+    """Estimate liquid N2O injector Cd by regression."""
+    try:
+        run = ingest(descriptor)
+    except (ValueError, LookupError, OSError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    models = ("spi", "hem", "dyer") if model == "all" else (model,)
+    failed = False
+    for name in models:
+        try:
+            cd = api.compute_cold_flow_cd(run, start, end, area_m2, name)
+        except (ValueError, LookupError, OverflowError) as exc:
+            typer.echo(f"{name}: {exc}", err=True)
+            failed = True
+        else:
+            typer.echo(f"cold_flow_cd_{name}: {cd:.4f}")
+    if failed:
+        raise typer.Exit(code=1)
