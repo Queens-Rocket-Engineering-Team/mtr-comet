@@ -14,3 +14,7 @@ Every pull request runs these as a GitHub Action, and they are required to pass 
     uv run ruff check
     uv run ty check
     uv run lint-imports
+
+# Units
+
+See [docs/UNITS.md](docs/UNITS.md) for how units work in COMET.
